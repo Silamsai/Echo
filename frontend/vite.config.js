@@ -4,15 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // No dev proxy: the app calls the API at an absolute URL (see src/utils/runtimeConfig.js).
+  // A proxy on paths like /admin would also catch page loads of the React route /admin.
   server: {
     port: 5173,
-    proxy: {
-      '/auth': 'http://localhost:5000',
-      '/user': 'http://localhost:5000',
-      '/echo': 'http://localhost:5000',
-      '/conversation': 'http://localhost:5000',
-      '/message': 'http://localhost:5000',
-      '/admin': 'http://localhost:5000',
-    },
   },
 })

@@ -30,13 +30,16 @@ const useConfigStore = create((set) => ({
     }
   },
 
-  uploadLogo: async (file) => {
+  // target: 'logo' or a sidebar icon key ('chats', 'search', 'requests', 'profile', 'settings')
+  uploadLogo: async (file, target = 'logo') => {
     const formData = new FormData();
     formData.append('logo', file);
+    formData.append('target', target);
     try {
       const { data } = await axiosInstance.post('/config/upload-logo', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
+      if (data.config) set({ config: data.config });
       return { success: true, url: data.url };
     } catch (err) {
       return {

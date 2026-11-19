@@ -1,32 +1,30 @@
+import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
-import Message from '../models/Message.js';
-import Conversation from '../models/Conversation.js';
 import EchoRequest from '../models/EchoRequest.js';
 import cloudinary from '../config/cloudinary.js';
 import { getRedis } from '../config/redis.js';
 import { emitToSocketOrRoom } from '../utils/socketEmit.js';
 
 // ─── GET /admin/stats ─────────────────────────────────────────────────────────
+// Account-level numbers only. Message content is private and never exposed to admins.
 export const getStats = async (c) => {
     try {
-        const [totalUsers, totalMessages, totalConversations, pendingRequests] = await Promise.all([
-            User.countDocuments({ isVerified: true }),
-            Message.countDocuments({ deleted: false }),
-            Conversation.countDocuments(),
-            EchoRequest.countDocuments({ status: 'pending' }),
+        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        // Online count comes from the User.isOnline flag (set by the socket server),
+        // so it works even where Redis is unavailable (e.g. Cloudflare Workers).
+        const [totalUsers, onlineNow, newLast30Days, googleUsers, emailUsers, admins, banned] = await Promise.all([
+            User.countDocuments({}),
+            User.countDocuments({ isOnline: true }),
+            User.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
+            User.countDocuments({ provider: 'google' }),
+            User.countDocuments({ provider: 'local' }),
+            User.countDocuments({ isAdmin: true }),
+            User.countDocuments({ isBanned: true }),
         ]);
 
-        const redis = getRedis();
-        const onlineKeys = await redis.keys('user:*');
-
-        return c.json({
-            totalUsers,
-            totalMessages,
-            totalConversations,
-            pendingRequests,
-            onlineNow: onlineKeys.length,
-        }, 200);
+        return c.json({ totalUsers, onlineNow, newLast30Days, googleUsers, emailUsers, admins, banned }, 200);
     } catch (err) {
+        console.error('Admin stats error:', err);
         return c.json({ message: 'Server error.' }, 500);
     }
 };
@@ -108,41 +106,56 @@ export const makeAdmin = async (c) => {
     }
 };
 
-// ─── GET /admin/messages ──────────────────────────────────────────────────────
-export const getAllMessages = async (c) => {
+// ─── PUT /admin/account ───────────────────────────────────────────────────────
+// Lets the signed-in admin change their own username and/or password.
+// Always requires the current password.
+export const updateAdminAccount = async (c) => {
     try {
-        const page = Number(c.req.query('page') || '1');
-        const limit = Number(c.req.query('limit') || '50');
+        const { currentPassword, username, newPassword } = await c.req.json();
+        const me = await User.findById(c.get('user')._id);
+        if (!me) return c.json({ message: 'User not found.' }, 404);
 
-        const messages = await Message.find()
-            .populate('sender', 'username avatar')
-            .populate('conversation')
-            .sort({ createdAt: -1 })
-            .skip((page - 1) * limit)
-            .limit(limit);
-
-        const total = await Message.countDocuments();
-        return c.json({ messages, total }, 200);
-    } catch (err) {
-        return c.json({ message: 'Server error.' }, 500);
-    }
-};
-
-// ─── DELETE /admin/message/:messageId ────────────────────────────────────────
-export const adminDeleteMessage = async (c) => {
-    try {
-        const messageId = c.req.param('messageId');
-        const message = await Message.findById(messageId);
-        if (!message) return c.json({ message: 'Message not found.' }, 404);
-
-        if (message.filePublicId) {
-            const resourceType = message.type === 'voice' ? 'video' : 'image';
-            await cloudinary.uploader.destroy(message.filePublicId, { resource_type: resourceType });
+        if (!me.passwordHash) {
+            return c.json({ message: 'This account signs in with Google and has no password to verify.' }, 400);
+        }
+        if (!currentPassword || !(await bcrypt.compare(String(currentPassword), me.passwordHash))) {
+            // 400, not 401: the frontend treats any 401 as "session expired" and logs out.
+            return c.json({ message: 'Current password is incorrect.' }, 400);
         }
 
-        await Message.findByIdAndDelete(messageId);
-        return c.json({ message: 'Message deleted by admin.' }, 200);
+        let changed = false;
+
+        if (username !== undefined && username !== null) {
+            const nextUsername = String(username).trim().toLowerCase();
+            if (nextUsername.length < 3 || nextUsername.length > 30) {
+                return c.json({ message: 'Username must be 3-30 characters.' }, 400);
+            }
+            if (!/^[a-z0-9._-]+$/.test(nextUsername)) {
+                return c.json({ message: 'Username can only contain letters, numbers, dots, dashes and underscores.' }, 400);
+            }
+            if (nextUsername !== me.username) {
+                const taken = await User.exists({ username: nextUsername, _id: { $ne: me._id } });
+                if (taken) return c.json({ message: 'That username is already taken.' }, 409);
+                me.username = nextUsername;
+                changed = true;
+            }
+        }
+
+        if (newPassword) {
+            if (String(newPassword).length < 6) {
+                return c.json({ message: 'New password must be at least 6 characters.' }, 400);
+            }
+            me.passwordHash = await bcrypt.hash(String(newPassword), 12);
+            changed = true;
+        }
+
+        if (!changed) return c.json({ message: 'Nothing to update.' }, 400);
+
+        await me.save();
+        const { passwordHash, ...safeUser } = me.toObject();
+        return c.json({ message: 'Account updated.', user: safeUser }, 200);
     } catch (err) {
+        console.error('Update admin account error:', err);
         return c.json({ message: 'Server error.' }, 500);
     }
 };

@@ -28,7 +28,7 @@ const useAuthStore = create((set) => ({
       localStorage.setItem('echo_token', data.token);
       set({ user: data.user, token: data.token, isLoading: false });
       initSocket(data.token);
-      return { success: true };
+      return { success: true, user: data.user };
     } catch (err) {
       set({ isLoading: false });
       return { success: false, message: err.response?.data?.message || 'Login failed.' };

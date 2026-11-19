@@ -150,9 +150,12 @@ export const login = async (c) => {
     try {
         const { email, password } = await c.req.json();
         if (!email || !password)
-            return c.json({ message: 'Email and password are required.' }, 400);
+            return c.json({ message: 'Email/username and password are required.' }, 400);
 
-        const user = await User.findOne({ email: email.toLowerCase().trim() });
+        // The "email" field accepts either an email address or a username.
+        const identifier = String(email).toLowerCase().trim();
+        const query = identifier.includes('@') ? { email: identifier } : { username: identifier };
+        const user = await User.findOne(query);
         if (!user) return c.json({ message: 'Invalid email or password.' }, 401);
         if (user.isBanned) return c.json({ message: 'This account has been banned.' }, 403);
         if (!user.isVerified) return c.json({ message: 'Please verify your email first.' }, 401);
@@ -170,6 +173,7 @@ export const login = async (c) => {
                 username: user.username,
                 email: user.email,
                 avatar: user.avatar,
+                nickname: user.nickname,
                 isAdmin: user.isAdmin,
                 bio: user.bio,
             },

@@ -133,10 +133,11 @@ const App = () => {
         <Route path="/notifications" element={<ProtectedLayout><Notifications /></ProtectedLayout>} />
         <Route path="/profile" element={<ProtectedLayout><Profile /></ProtectedLayout>} />
         <Route path="/settings" element={<ProtectedLayout><Settings /></ProtectedLayout>} />
-        <Route path="/admin" element={
+        {/* Admin panel has its own full-screen layout with its own sidebar */}
+        <Route path="/admin/:section?" element={
           !user ? <Navigate to="/login" replace /> :
             !user?.isAdmin ? <Navigate to="/" replace /> :
-              <ProtectedLayout><Admin /></ProtectedLayout>
+              <Admin />
         } />
 
         {/* Catch-all */}

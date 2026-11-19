@@ -30,19 +30,23 @@ export const initSocket = (io, env) => {
 
         console.log(`🟢 Socket connected: ${user.username} (${socket.id})`);
 
-        // ─── Online Presence ──────────────────────────────────────────────────────
-        await redis.set(`user:${user._id}`, socket.id);
-        await User.findByIdAndUpdate(user._id, { isOnline: true });
-
-        // Notify all connected clients that this user is online
-        socket.broadcast.emit('user-online', { userId: user._id });
-
         // Join personal room for direct notifications
         socket.join(`user_${user._id}`);
 
-        // ─── Join conversation rooms the user is part of ─────────────────────────
-        const conversations = await Conversation.find({ participants: user._id });
-        conversations.forEach((conv) => socket.join(`conv_${conv._id}`));
+        // ─── Online Presence + conversation rooms ───────────────────────────────
+        // Guarded so a Redis/DB failure here can never crash the whole server.
+        try {
+            await redis.set(`user:${user._id}`, socket.id);
+            await User.findByIdAndUpdate(user._id, { isOnline: true });
+
+            // Notify all connected clients that this user is online
+            socket.broadcast.emit('user-online', { userId: user._id });
+
+            const conversations = await Conversation.find({ participants: user._id });
+            conversations.forEach((conv) => socket.join(`conv_${conv._id}`));
+        } catch (err) {
+            console.error('socket connection setup error:', err.message);
+        }
 
         // ─── Send Message ─────────────────────────────────────────────────────────
         socket.on('send-message', async (data, callback) => {
@@ -298,15 +302,19 @@ export const initSocket = (io, env) => {
         // ─── Disconnect ───────────────────────────────────────────────────────────
         socket.on('disconnect', async () => {
             console.log(`🔴 Socket disconnected: ${user.username}`);
-            await redis.del(`user:${user._id}`);
+            try {
+                await redis.del(`user:${user._id}`);
 
-            const lastSeen = new Date();
-            await User.findByIdAndUpdate(user._id, { isOnline: false, lastSeen });
+                const lastSeen = new Date();
+                await User.findByIdAndUpdate(user._id, { isOnline: false, lastSeen });
 
-            socket.broadcast.emit('user-offline', {
-                userId: user._id,
-                lastSeen,
-            });
+                socket.broadcast.emit('user-offline', {
+                    userId: user._id,
+                    lastSeen,
+                });
+            } catch (err) {
+                console.error('socket disconnect error:', err.message);
+            }
         });
     });
 };

@@ -5,9 +5,9 @@ import bcrypt from 'bcryptjs';
 const seedAdmin = async () => {
     try {
         const adminEmail = 'admin@echo.com';
-        const adminExists = await User.findOne({ email: adminEmail });
+        const adminExists = await User.findOne({ $or: [{ email: adminEmail }, { username: 'admin' }] });
         if (!adminExists) {
-            const passwordHash = await bcrypt.hash('admin123', 12);
+            const passwordHash = await bcrypt.hash('admin@123', 12);
             await User.create({
                 username: 'admin',
                 nickname: 'System Admin',
@@ -17,7 +17,7 @@ const seedAdmin = async () => {
                 isVerified: true,
                 isAdmin: true,
             });
-            console.log('✅ Default admin user seeded: admin@echo.com / admin123');
+            console.log('✅ Default admin user seeded: username "admin"');
         }
     } catch (err) {
         console.error('❌ Error seeding admin user:', err.message);

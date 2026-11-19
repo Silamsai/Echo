@@ -55,7 +55,7 @@ const Login = () => {
     const result = await login(email, password);
     if (result.success) {
       toast.success('Welcome back! 👋');
-      navigate('/');
+      navigate(result.user?.isAdmin ? '/admin' : '/');
     } else {
       toast.error(result.message);
     }
@@ -159,23 +159,23 @@ const Login = () => {
 
           <div className="flex items-center gap-3 my-5">
             <div className="flex-1 h-[1px] bg-white/5" />
-            <span className="text-[10px] text-slate-500 uppercase font-mono tracking-wider">or email</span>
+            <span className="text-[10px] text-slate-500 uppercase font-mono tracking-wider">or sign in</span>
             <div className="flex-1 h-[1px] bg-white/5" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Email field */}
             <div>
-              <label className="block text-[10px] uppercase font-mono tracking-wider text-slate-400 mb-1.5">Email address</label>
+              <label className="block text-[10px] uppercase font-mono tracking-wider text-slate-400 mb-1.5">Email or username</label>
               <div className="flex items-center bg-[#14141c] border border-white/5 rounded-xl px-3 py-2 focus-within:border-[#7b6ef6]/40 focus-within:shadow-[0_0_15px_rgba(123,110,246,0.1)] transition-all">
                 <Mail size={15} className="text-slate-500 mr-2.5 flex-shrink-0" />
                 <input
                   id="login-email"
-                  type="email"
-                  placeholder="name@example.com"
+                  type="text"
+                  placeholder="name@example.com or username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
+                  autoComplete="username"
                   className="flex-1 bg-transparent border-none outline-none text-xs text-white placeholder-slate-600 font-sans"
                 />
               </div>
