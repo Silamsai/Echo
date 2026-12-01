@@ -1,14 +1,14 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "echo-backend-server",
-  "main": "src/index.js",
+  "main": "src/index.ts",
   "compatibility_date": "2026-07-01",
   "compatibility_flags": [
     "nodejs_compat"
   ],
   // Non-secret environment variables
   "vars": {
-    "FRONTEND_URL": "https://echo-real-chat.vercel.app",
+    "FRONTEND_URL": "https://echo-char.vercel.app",
     "NODE_ENV": "production"
   },
   // All secrets are set via `wrangler secret put <KEY>`

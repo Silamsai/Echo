@@ -2,13 +2,14 @@
   "name": "echo-backend",
   "version": "1.0.0",
   "description": "ECHO Real-time Chat App Backend",
-  "main": "src/server.js",
+  "main": "src/server.ts",
   "type": "module",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node src/server.js",
-    "seed:admin": "node scripts/seed-admin.js",
-    "deploy": "wrangler deploy"
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "seed:admin": "tsx scripts/seed-admin.ts",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [
     "chat",
@@ -28,7 +29,14 @@
     "mongoose": "^9.6.3",
     "nodemailer": "^8.0.10",
     "socket.io": "^4.8.3",
+    "tsx": "^4.23.15",
     "uuid": "^14.0.0",
     "wrangler": "^4.112.0"
+  },
+  "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
+    "typescript": "^7.0.2"
   }
 }
